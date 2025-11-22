@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SA Build – Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <script>
+    if (localStorage.getItem('saBuildTheme') === 'dark' || (!('saBuildTheme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  </script>
+
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* Classy Color Palette */
+    .bg-primary { background-color: #1e40af; } /* Deeper Blue */
+    .text-primary { color: #1e40af; }
+    .bg-secondary { background-color: #d97706; } /* Deeper Orange */
+
+    .dashboard-view { display: none; }
+    .dashboard-view.active { display: block; }
+
+    /* Dark Mode Overrides */
+    .dark .bg-gray-50, .dark body { background-color: #111827; }
+    .dark .text-gray-900 { color: #f9fafb; }
+    .dark .bg-white { background-color: #1f2937; }
+    .dark .shadow-sm { box-shadow: 0 1px 2px 0 rgba(255, 255, 255, 0.05); }
+    .dark .shadow { box-shadow: 0 1px 3px 0 rgba(255, 255, 255, 0.05), 0 1px 2px 0 rgba(255, 255, 255, 0.03); }
+    .dark .bg-gray-200 { background-color: #374151; }
+    .dark .text-gray-700 { color: #d1d5db; }
+    .dark .text-gray-600 { color: #9ca3af; }
+    .dark .border { border-color: #374151; }
+    .dark .hover\:bg-gray-100:hover { background-color: #374151; }
+    /* FIX: Added .dark .bg-gray-100 for better input contrast in dark mode */
+    .dark input, .dark select, .dark .bg-gray-100 { 
+        background-color: #374151;
+        border-color: #4b5563;
+        color: #f9fafb;
+    }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-50 min-h-screen flex flex-col transition-colors duration-300">
+
+  <header class="bg-white dark:bg-gray-800 shadow-lg transition-colors duration-300">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <a href="index.html" class="flex items-center space-x-2">
+          <span class="text-2xl font-extrabold text-primary">SA Build</span>
+        </a>
+        <span id="roleBadge"
+              class="text-[11px] px-2 py-1 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 font-semibold">
+          Loading role…
+        </span>
+      </div>
+      <div class="flex items-center space-x-3 text-sm">
+        <span id="welcomeName" class="text-gray-700 dark:text-gray-300 hidden sm:inline">Hi, user…</span>
+        <button id="navDarkModeBtn" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
+          <i id="navDarkModeIcon" class="fa-solid fa-sun text-gray-700 dark:text-gray-300"></i>
+        </button>
+        <button id="supportChatBtn" class="hidden md:inline-flex items-center px-3 py-1.5 rounded-lg border dark:border-gray-700 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
+          <i class="fa-solid fa-headset mr-1"></i> Support
+        </button>
+        <button id="logoutBtn"
+                class="inline-flex items-center px-4 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold shadow-md hover:opacity-90">
+          <i class="fa-solid fa-arrow-right-from-bracket mr-1"></i> Logout
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-4 gap-8">
+
+      <aside class="lg:col-span-1">
+        <nav id="sideNav" class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-3 text-sm space-y-1 transition-colors duration-300">
+          <button data-view="overview"
+                  class="nav-item w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-gauge mr-3"></i> Overview</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+
+          <button data-view="messages"
+                  class="nav-item w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-comments mr-3"></i> Messages / Chat</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+
+          <button data-view="find-pros"
+                  class="nav-item nav-customer w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-magnifying-glass-location mr-3"></i> Find professionals</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+          <button data-view="my-reviews"
+                  class="nav-item nav-customer w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-comment-dots mr-3"></i> My posted reviews</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+
+          <button data-view="portfolio"
+                  class="nav-item nav-pro w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-images mr-3"></i> My portfolio</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+          <button data-view="pro-reviews"
+                  class="nav-item nav-pro w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-star-half-stroke mr-3"></i> Reviews of my work</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+
+          <button data-view="wallet"
+                  class="nav-item w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-credit-card mr-3"></i> Wallet & payments</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+          <button data-view="profile"
+                  class="nav-item w-full flex items-center justify-between px-4 py-2 rounded-lg text-left hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium">
+            <span><i class="fa-solid fa-user-gear mr-3"></i> Profile & verification</span>
+            <i class="fa-solid fa-chevron-right text-xs opacity-40"></i>
+          </button>
+        </nav>
+        <button id="backToSearchBtn" class="hidden w-full mt-4 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 p-3 rounded-xl shadow hover:bg-gray-300 dark:hover:bg-gray-600 text-sm font-semibold">
+          <i class="fa-solid fa-arrow-left mr-2"></i> Back to Search Results
+        </button>
+      </aside>
+
+      <section class="lg:col-span-3">
+
+        <div id="view-overview" class="dashboard-view active">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-gauge mr-2"></i> Dashboard Overview
+          </h1>
+          <p id="overviewIntro" class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Loading your dashboard…
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Open projects</p>
+              <p class="text-4xl font-bold text-primary">2</p>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-2">Active opportunities/jobs.</p>
+            </div>
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">New activity</p>
+              <p class="text-4xl font-bold text-secondary">5</p>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-2">Messages or review updates.</p>
+            </div>
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Wallet balance</p>
+              <p class="text-4xl font-bold text-green-600">R 40k</p>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400 mt-2">Available for withdrawal/payment.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+              <h2 class="text-lg font-semibold mb-3 dark:text-gray-50">
+                <i class="fa-solid fa-bolt mr-2 text-primary"></i> Quick Actions
+              </h2>
+              <div class="space-y-3 text-sm">
+                <button id="qaFindPros" class="w-full text-left px-4 py-2 rounded-lg border dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium transition-colors">
+                  <i class="fa-solid fa-magnifying-glass mr-2 text-primary opacity-70"></i> Find a professional
+                </button>
+                <button id="qaUpdateProfile" class="w-full text-left px-4 py-2 rounded-lg border dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium transition-colors">
+                  <i class="fa-solid fa-user-gear mr-2 text-primary opacity-70"></i> Update my location & profile
+                </button>
+                <button id="qaWallet" class="w-full text-left px-4 py-2 rounded-lg border dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-900 dark:text-gray-50 font-medium transition-colors">
+                  <i class="fa-solid fa-credit-card mr-2 text-primary opacity-70"></i> Open wallet & cards
+                </button>
+              </div>
+            </div>
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+              <h2 class="text-lg font-semibold mb-3 dark:text-gray-50">
+                <i class="fa-solid fa-bell mr-2 text-secondary"></i> Recent Activity (Demo)
+              </h2>
+              <ul class="text-sm text-gray-600 dark:text-gray-400 space-y-2" id="activityFeed">
+                <li>• Your dashboard is ready. Explore the tabs on the left.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div id="view-messages" class="dashboard-view">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-comments mr-2"></i> Messages / Chat
+          </h1>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Private conversations with Customers/Professionals about ongoing projects.
+          </p>
+
+          <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+            <h2 class="text-xl font-semibold mb-4 dark:text-gray-50">Inbox (Demo)</h2>
+            <div id="messagesList" class="space-y-4 text-sm">
+              <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-700 flex justify-between items-center border dark:border-gray-600">
+                <div>
+                  <p class="font-bold dark:text-gray-50">New Project: Bathroom Reno</p>
+                  <p class="text-gray-600 dark:text-gray-400 text-xs mt-1">Last message from Pro: Estimate sent (2 days ago)</p>
+                </div>
+                <button data-partner="Mpumalanga Master Builders" class="btn-open-chat text-primary text-xs font-semibold hover:underline">Open Chat</button>
+              </div>
+              <div class="p-4 rounded-xl bg-gray-50 dark:bg-gray-700 flex justify-between items-center border dark:border-gray-600">
+                <div>
+                  <p class="font-bold dark:text-gray-50">Quote follow-up: Electrical Wiring</p>
+                  <p class="text-gray-600 dark:text-gray-400 text-xs mt-1">You: Thanks, I'll review it (1 hour ago)</p>
+                </div>
+                <button data-partner="Kempton Electrical Services" class="btn-open-chat text-primary text-xs font-semibold hover:underline">Open Chat</button>
+              </div>
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-4">In a production version, these chats would be real-time and secure.</p>
+          </div>
+        </div>
+
+        <div id="view-find-pros" class="dashboard-view">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-magnifying-glass-location mr-2"></i> Find Professionals
+          </h1>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Search by location and industry. Try selecting **Middelburg** or **Kempton Park** to see mock profiles.
+          </p>
+
+          <form id="findProsForm"
+                class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg mb-6 grid grid-cols-1 sm:grid-cols-4 gap-4 text-sm transition-colors duration-300 border dark:border-gray-700">
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">City / Town</label>
+              <select id="searchCity" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+                  </select>
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Industry</label>
+              <select id="searchIndustry" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+                  </select>
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Service Keyword</label>
+              <input id="searchService" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary" placeholder="e.g. Tiling, Geyser">
+            </div>
+            <div class="flex items-end">
+              <button type="submit"
+                      class="w-full bg-primary text-white py-3 rounded-lg font-bold shadow-md hover:opacity-90 transition-opacity">
+                Search
+              </button>
+            </div>
+          </form>
+
+          <div id="prosResults" class="space-y-4 text-sm"></div>
+        </div>
+
+        <div id="view-pro-page" class="dashboard-view">
+          <div id="proPageContent">
+            </div>
+        </div>
+
+        <div id="view-my-reviews" class="dashboard-view">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-comment-dots mr-2"></i> My Posted Reviews
+          </h1>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Manage the feedback you have left for professionals.
+          </p>
+
+          <form id="addReviewForm"
+                class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg mb-6 text-sm grid grid-cols-1 sm:grid-cols-3 gap-4 transition-colors duration-300 border dark:border-gray-700">
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Professional ID</label>
+              <input id="reviewProId" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-secondary focus:border-secondary" placeholder="Paste Pro ID">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Rating (1–5)</label>
+              <input id="reviewRating" type="number" min="1" max="5"
+                     class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-secondary focus:border-secondary" value="5">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Comment</label>
+              <input id="reviewComment" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-secondary focus:border-secondary"
+                     placeholder="Your experience">
+            </div>
+            <div class="sm:col-span-3 flex justify-end">
+              <button type="submit"
+                      class="bg-secondary text-white px-5 py-2 rounded-lg font-bold shadow-md hover:opacity-90 transition-opacity">
+                Add review
+              </button>
+            </div>
+          </form>
+
+          <div id="myReviewsList" class="space-y-4 text-sm"></div>
+        </div>
+
+        <div id="view-portfolio" class="dashboard-view">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-images mr-2"></i> My Portfolio
+          </h1>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Add projects with image URLs. Showcase your best work to potential customers.
+          </p>
+
+          <form id="portfolioForm"
+                class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg mb-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm transition-colors duration-300 border dark:border-gray-700">
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Project title</label>
+              <input id="portfolioTitle" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Short description</label>
+              <input id="portfolioDescription" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Image URL (Must be detailed site photo)</label>
+              <input id="portfolioImageUrl" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary"
+                     placeholder="https://…">
+            </div>
+            <div class="sm:col-span-3 flex justify-end">
+              <button type="submit"
+                      class="bg-primary text-white px-5 py-2 rounded-lg font-bold shadow-md hover:opacity-90 transition-opacity">
+                Add project
+              </button>
+            </div>
+          </form>
+
+          <div id="portfolioList" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm"></div>
+        </div>
+
+        <div id="view-pro-reviews" class="dashboard-view">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-star-half-stroke mr-2"></i> Reviews of my work
+          </h1>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Customers rate you here. Aim for professional, helpful responses.
+          </p>
+
+          <div id="proRatingSummary" class="mb-4 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-lg border dark:border-gray-700 text-sm"></div>
+          <div id="proReviewsList" class="space-y-4 text-sm"></div>
+        </div>
+
+        <div id="view-wallet" class="dashboard-view">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-credit-card mr-2"></i> Wallet & Payments (Demo)
+          </h1>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Cards are stored only in this browser. No real payments, for demonstration only.
+          </p>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+              <h2 class="text-xl font-semibold mb-3 dark:text-gray-50">Saved Cards</h2>
+              <div id="walletCards" class="space-y-3 text-sm"></div>
+            </div>
+            <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg transition-colors duration-300 border dark:border-gray-700">
+              <h2 class="text-xl font-semibold mb-3 dark:text-gray-50">Add New Card</h2>
+              <form id="walletForm"
+                    class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div class="sm:col-span-2">
+                  <label class="block mb-1 font-semibold dark:text-gray-300">Card number</label>
+                  <input id="walletNumber" type="text" maxlength="19"
+                         class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-secondary focus:border-secondary" placeholder="4242 4242 4242 4242">
+                </div>
+                <div>
+                  <label class="block mb-1 font-semibold dark:text-gray-300">Expiry (MM/YY)</label>
+                  <input id="walletExpiry" type="text" maxlength="5"
+                         class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-secondary focus:border-secondary" placeholder="08/28">
+                </div>
+                <div>
+                  <label class="block mb-1 font-semibold dark:text-gray-300">CVC</label>
+                  <input id="walletCvc" type="password" maxlength="4"
+                         class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-secondary focus:border-secondary" placeholder="123">
+                </div>
+                <div class="sm:col-span-2 flex items-center justify-between mt-2">
+                  <label class="flex items-center space-x-2 text-xs text-gray-600 dark:text-gray-400">
+                    <input id="walletDefault" type="checkbox" class="rounded border-gray-300">
+                    <span>Set as default (demo only)</span>
+                  </label>
+                  <button type="submit"
+                          class="bg-secondary text-white px-5 py-2 rounded-lg font-bold shadow-md hover:opacity-90 transition-opacity">
+                    Save card
+                  </button>
+                </div>
+              </form>
+              <p id="walletFeedback" class="mt-4 text-xs text-gray-500 dark:text-gray-400">
+                Stored only in this browser for demo.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div id="view-profile" class="dashboard-view">
+          <h1 class="text-3xl font-extrabold text-primary mb-5">
+            <i class="fa-solid fa-user-gear mr-2"></i> Profile & Verification
+          </h1>
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            Update your information and business details.
+          </p>
+
+          <form id="profileForm"
+                class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-lg mb-6 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm transition-colors duration-300 border dark:border-gray-700">
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Full name</label>
+              <input id="pfFullName" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Email (read-only)</label>
+              <input id="pfEmail" type="email" disabled
+                     class="w-full p-3 border dark:border-gray-700 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Province</label>
+              <input id="pfProvince" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">City / suburb</label>
+              <input id="pfCity" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+            <div class="md:col-span-2">
+              <label class="block mb-2 font-semibold dark:text-gray-300">Short bio</label>
+              <input id="pfBio" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary" placeholder="A brief description of yourself/your business">
+            </div>
+
+            <div class="pf-customer md:col-span-2 hidden">
+              <label class="block mb-2 font-semibold dark:text-gray-300">Favourite project type</label>
+              <input id="pfFavProject" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+
+            <div class="pf-pro md:col-span-2 hidden">
+              <div class="flex items-center space-x-3 mb-4">
+                <label class="flex items-center text-xs dark:text-gray-400">
+                  <input id="pfIsBusiness" type="checkbox" class="mr-2">
+                  I operate as a registered business
+                </label>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block mb-2 font-semibold dark:text-gray-300">Business name</label>
+                  <input id="pfBusinessName" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+                </div>
+                <div>
+                  <label class="block mb-2 font-semibold dark:text-gray-300">Business reg. number</label>
+                  <input id="pfBusinessReg" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+                </div>
+                <div>
+                  <label class="block mb-2 font-semibold dark:text-gray-300">Main service</label>
+                  <input id="pfMainService" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+                </div>
+                <div>
+                  <label class="block mb-2 font-semibold dark:text-gray-300">Service area (text)</label>
+                  <input id="pfServiceArea" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">Date of birth</label>
+              <input id="pfDob" type="date" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+            <div>
+              <label class="block mb-2 font-semibold dark:text-gray-300">ID number</label>
+              <input id="pfIdNumber" type="text" class="w-full p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+            </div>
+
+            <div class="md:col-span-2 flex justify-end">
+              <button type="submit"
+                      class="bg-primary text-white px-6 py-2 rounded-lg font-bold shadow-md hover:opacity-90 transition-opacity">
+                Save profile
+              </button>
+            </div>
+          </form>
+
+          <p id="profileFeedback" class="text-xs text-gray-600 dark:text-gray-400"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="bg-gray-900 dark:bg-gray-900 text-gray-300 text-xs py-4">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
+      <span>&copy; 2025 SA Build Marketplace</span>
+      <span>Dashboard MVP Demo</span>
+    </div>
+  </footer>
+
+  <div id="chatWindow"
+       class="hidden fixed inset-0 bg-black bg-opacity-60 dark:bg-opacity-90 items-center justify-center z-50">
+      <div class="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-lg h-full max-h-[90vh] flex flex-col transition-colors duration-300">
+          <header class="flex items-center justify-between p-4 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-700 rounded-t-xl">
+              <h2 class="text-lg font-bold text-primary dark:text-gray-50" id="chatPartnerName">Chat with Professional</h2>
+              <button onclick="document.getElementById('chatWindow').classList.remove('flex'); document.body.classList.remove('overflow-hidden');" 
+                      class="text-gray-500 dark:text-gray-400 hover:text-red-500">
+                  <i class="fa-solid fa-xmark text-xl"></i>
+              </button>
+          </header>
+          
+          <div id="chatMessages" class="flex-1 p-4 overflow-y-auto text-sm space-y-3">
+              </div>
+
+          <form id="chatForm" class="p-4 border-t dark:border-gray-700 flex space-x-3">
+              <input type="text" placeholder="Type a message..." required
+                     class="flex-1 p-3 border dark:border-gray-700 rounded-lg dark:bg-gray-700 dark:text-gray-50 focus:ring-primary focus:border-primary">
+              <button type="submit" class="bg-primary text-white px-5 rounded-lg font-bold hover:opacity-90">
+                  Send <i class="fa-solid fa-paper-plane ml-1"></i>
+              </button>
+          </form>
+      </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
